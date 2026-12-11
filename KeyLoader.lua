@@ -115,6 +115,10 @@ local function setStatus(message, isError)
     status.TextColor3 = isError and Color3.fromRGB(255, 152, 142)
         or Color3.fromRGB(165, 202, 225)
 end
+if type(Pelinda) ~= "table" or type(Pelinda.Init) ~= "function"
+    or type(Pelinda.GetKeyLink) ~= "function" then
+    setStatus("Panda Auth is unavailable. Run this loader through Kryptic Vault.", true)
+end
 
 getKeyButton.Activated:Connect(function()
     if type(Pelinda) ~= "table" or type(Pelinda.GetKeyLink) ~= "function" then
