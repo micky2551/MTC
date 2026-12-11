@@ -864,9 +864,9 @@ local reload_enabled = false
 local follow_enabled = false
 local reload_weapon, reload_seat
 local preferred_shells = setmetatable({}, {__mode = "k"})
-local tank_target
-local tank_missile_active = false
-local tank_ammo_choice
+tank_auto.tank_target = nil
+tank_auto.tank_missile_active = false
+tank_auto.tank_ammo_choice = nil
 tank_auto.isAirProximity = function(shell)
     if not shell or shell.Behavior ~= "Default" or shell.KSTAM
         or shell.BoostTime or type(shell.MuzzleSpeed) ~= "number" then return false end
@@ -1115,9 +1115,9 @@ local function observe_ammo()
         last_load_request = 0
         last_feed_request = 0
     end
-    local target_aircraft = tank_auto.enabled and tank_target and tank_target.Parent
-        and (tostring(tank_target:GetAttribute("Type") or ""):lower() == "heli"
-            or tostring(tank_target:GetAttribute("Type") or ""):lower() == "helicopter")
+    local target_aircraft = tank_auto.enabled and tank_auto.tank_target and tank_auto.tank_target.Parent
+        and (tostring(tank_auto.tank_target:GetAttribute("Type") or ""):lower() == "heli"
+            or tostring(tank_auto.tank_target:GetAttribute("Type") or ""):lower() == "helicopter")
     local air_shell, air_score
     if target_aircraft then
         for id in pairs(state.configs[index].allowed) do
@@ -1144,8 +1144,8 @@ local function observe_ammo()
     end
     local desired_feed = air_shell
     if not target_aircraft and state.configs[index].dual and tank_auto.enabled
-        and tank_target and tank_target.Parent then
-        local armor_text = tostring(tank_target:GetAttribute("armourrange") or "")
+        and tank_auto.tank_target and tank_auto.tank_target.Parent then
+        local armor_text = tostring(tank_auto.tank_target:GetAttribute("armourrange") or "")
         local low, high = armor_text:match("([%d%.]+)%s*,%s*([%d%.]+)")
         local armored = (tonumber(high) or tonumber(low) or 0) > 15
         local best_score = -math.huge
@@ -1169,7 +1169,7 @@ local function observe_ammo()
     end
     if desired_feed then
         preferred_shells[weapon] = desired_feed
-        tank_ammo_choice = ammo_ui.shellName(desired_feed)
+        tank_auto.tank_ammo_choice = ammo_ui.shellName(desired_feed)
         if target_aircraft and info.reload and info.reload.shell ~= desired_feed
             and not state.configs[index].dual
             and os.clock() - last_feed_request > 1 then
@@ -1207,13 +1207,13 @@ local function observe_ammo()
             and ammo_state.available(state, index, id) > 0
     end
     local shell_id = preferred_shells[weapon]
-    if tank_auto.enabled and tank_target and tank_target.Parent then
-        local armor_text = tostring(tank_target:GetAttribute("armourrange") or "")
+    if tank_auto.enabled and tank_auto.tank_target and tank_auto.tank_target.Parent then
+        local armor_text = tostring(tank_auto.tank_target:GetAttribute("armourrange") or "")
         local low, high = armor_text:match("([%d%.]+)%s*,%s*([%d%.]+)")
         local armor = tonumber(high) or tonumber(low) or 0
-        local general = tostring(tank_target:GetAttribute("VehicleGeneralClass") or ""):lower()
-        local class = tostring(tank_target:GetAttribute("VehicleClass") or ""):lower()
-        local soft = tank_target:GetAttribute("Wheeled") == true or armor <= 15
+        local general = tostring(tank_auto.tank_target:GetAttribute("VehicleGeneralClass") or ""):lower()
+        local class = tostring(tank_auto.tank_target:GetAttribute("VehicleClass") or ""):lower()
+        local soft = tank_auto.tank_target:GetAttribute("Wheeled") == true or armor <= 15
             or general:find("truck", 1, true) or general:find("car", 1, true)
             or class:find("rocket artillery", 1, true)
         local best, best_score = nil, -math.huge
@@ -1245,7 +1245,7 @@ local function observe_ammo()
         end
         if best then
             shell_id = best
-            tank_ammo_choice = ammo_ui.shellName(best)
+            tank_auto.tank_ammo_choice = ammo_ui.shellName(best)
         end
     end
     if not shell_id then
@@ -1258,7 +1258,7 @@ local function observe_ammo()
         local display = tostring(shell and shell.DisplayType or ""):upper()
         local shell_type = tostring(shell and shell.ShellType or ""):upper()
         if not shell or display:find("SMOKE", 1, true) or shell_type == "SMOKE" then return false end
-        if tank_missile_active then
+        if tank_auto.tank_missile_active then
             return (shell.Behavior == "SACLOS" or shell.Behavior == "LGM") and shell.Turnrate
         end
         return shell.Behavior == "Default" and not shell.KSTAM
@@ -1389,42 +1389,42 @@ local extras_api = {set_reload = set_reload_enabled, set_follow = set_follow_ena
 
 
 -- Luau, Roblox client, place 120925904082047 v44, PHRST SACLOS missile guidance.
-local missile_button = Instance.new("TextButton")
-missile_button.Name = "MissileGuidance"
-missile_button.Size = UDim2.fromOffset(166, 30)
-missile_button.Position = UDim2.fromOffset(12, 443)
-missile_button.BackgroundColor3 = Color3.fromRGB(45, 72, 91)
-missile_button.TextColor3 = Color3.new(1, 1, 1)
-missile_button.TextSize = 14
-missile_button.Text = "Guided Missile • Close"
-missile_button.Parent = panel
-table.insert(collapsible, missile_button)
-local missile_corner = Instance.new("UICorner")
-missile_corner.CornerRadius = UDim.new(0, 7)
-missile_corner.Parent = missile_button
-local missile_status = Instance.new("TextLabel")
-missile_status.Name = "MissileStatus"
-missile_status.Size = UDim2.fromOffset(190, 30)
-missile_status.Position = UDim2.fromOffset(182, 443)
-missile_status.BackgroundTransparency = 1
-missile_status.TextColor3 = Color3.fromRGB(132, 211, 242)
-missile_status.TextSize = 12
-missile_status.Text = "Pick a spot and shoot yourself."
-missile_status.TextWrapped = true
-missile_status.Parent = panel
-table.insert(collapsible, missile_status)
+missile_mode.missile_button = Instance.new("TextButton")
+missile_mode.missile_button.Name = "MissileGuidance"
+missile_mode.missile_button.Size = UDim2.fromOffset(166, 30)
+missile_mode.missile_button.Position = UDim2.fromOffset(12, 443)
+missile_mode.missile_button.BackgroundColor3 = Color3.fromRGB(45, 72, 91)
+missile_mode.missile_button.TextColor3 = Color3.new(1, 1, 1)
+missile_mode.missile_button.TextSize = 14
+missile_mode.missile_button.Text = "Guided Missile • Close"
+missile_mode.missile_button.Parent = panel
+table.insert(collapsible, missile_mode.missile_button)
+missile_mode.missile_corner = Instance.new("UICorner")
+missile_mode.missile_corner.CornerRadius = UDim.new(0, 7)
+missile_mode.missile_corner.Parent = missile_mode.missile_button
+missile_mode.missile_status = Instance.new("TextLabel")
+missile_mode.missile_status.Name = "MissileStatus"
+missile_mode.missile_status.Size = UDim2.fromOffset(190, 30)
+missile_mode.missile_status.Position = UDim2.fromOffset(182, 443)
+missile_mode.missile_status.BackgroundTransparency = 1
+missile_mode.missile_status.TextColor3 = Color3.fromRGB(132, 211, 242)
+missile_mode.missile_status.TextSize = 12
+missile_mode.missile_status.Text = "Pick a spot and shoot yourself."
+missile_mode.missile_status.TextWrapped = true
+missile_mode.missile_status.Parent = panel
+table.insert(collapsible, missile_mode.missile_status)
 
-local missile_pending, missile_flight, missile_session
-local missile_last_command = 0
-local missile_last_scan = 0
-local missile_target_height = 0
-local missile_obstacle_position = nil
-local missile_shot_count, missile_acquired_count = 0, 0
-local missile_last_report = nil
-local missile_shell_cache = {}
-local missile_aim_error = nil
-local missile_motion_target, missile_motion_position, missile_motion_time
-local missile_target_velocity = Vector3.zero
+missile_mode.missile_pending, missile_mode.missile_flight, missile_mode.missile_session = nil
+missile_mode.missile_last_command = 0
+missile_mode.missile_last_scan = 0
+missile_mode.missile_target_height = 0
+missile_mode.missile_obstacle_position = nil
+missile_mode.missile_shot_count, missile_mode.missile_acquired_count = 0, 0
+missile_mode.missile_last_report = nil
+missile_mode.missile_shell_cache = {}
+missile_mode.missile_aim_error = nil
+missile_mode.missile_motion_target, missile_mode.missile_motion_position, missile_mode.missile_motion_time = nil
+missile_mode.missile_target_velocity = Vector3.zero
 
 local function get_missile_weapon()
     local weapon, seat, gunner = local_weapon()
@@ -1432,15 +1432,15 @@ local function get_missile_weapon()
     local loaded = weapon:FindFirstChild("CurrentlyLoaded")
     local shell = loaded and shell_modules[weapon.Name .. ":" .. loaded.Value]
     if shell and (shell.Behavior == "SACLOS" or shell.Behavior == "LGM") then
-        missile_shell_cache[weapon] = shell
+        missile_mode.missile_shell_cache[weapon] = shell
     end
-    if not shell and missile_flight and missile_flight.settings.weapon == weapon then
-        shell = missile_flight.settings.shell
+    if not shell and missile_mode.missile_flight and missile_mode.missile_flight.settings.weapon == weapon then
+        shell = missile_mode.missile_flight.settings.shell
     end
-    if not shell and missile_session and missile_session.weapon == weapon then
-        shell = missile_session.shell
+    if not shell and missile_mode.missile_session and missile_mode.missile_session.weapon == weapon then
+        shell = missile_mode.missile_session.shell
     end
-    if not shell then shell = missile_shell_cache[weapon] end
+    if not shell then shell = missile_mode.missile_shell_cache[weapon] end
     if not shell or (shell.Behavior ~= "SACLOS" and shell.Behavior ~= "LGM")
         or not shell.Turnrate then
         return nil, "Supports SACLOS/LGM missiles controlled from the turret."
@@ -1457,10 +1457,10 @@ local function get_missile_weapon()
 end
 
 local function release_missile_controls(message)
-    missile_pending, missile_flight = nil, nil
-    if missile_session then
-        local session = missile_session
-        missile_session = nil
+    missile_mode.missile_pending, missile_mode.missile_flight = nil, nil
+    if missile_mode.missile_session then
+        local session = missile_mode.missile_session
+        missile_mode.missile_session = nil
         pcall(function()
             session.command:SetAttribute("type", "none")
             session.command.Value = Vector3.new(0, 0, os.clock())
@@ -1473,30 +1473,30 @@ local function release_missile_controls(message)
             end
         end)
     end
-    if message then missile_status.Text = message end
+    if message then missile_mode.missile_status.Text = message end
 end
 
 local function set_missile_enabled(enabled)
     if enabled and tank_auto.stop and tank_auto.enabled then tank_auto.stop() end
     select_target(nil)
     missile_mode.enabled = enabled == true
-    missile_button.Text = missile_mode.enabled and "Guided Missile • Open" or "Guided Missile • Close"
+    missile_mode.missile_button.Text = missile_mode.enabled and "Guided Missile • Open" or "Guided Missile • Close"
     release_missile_controls()
     if missile_mode.enabled then
         result_label.Text = "Missile guidance mode\nChoose a colored point on the map. Then press shoot yourself \n The system will raise the trajectory when it encounters an obstacle."
         set_follow_enabled(false)
         stop_auto_aim()
         aim_active = false
-        missile_status.Text = "Choose a colored dot and shoot it yourself."
+        missile_mode.missile_status.Text = "Choose a colored dot and shoot it yourself."
     else
-        missile_status.Text = "The course has been stopped."
+        missile_mode.missile_status.Text = "The course has been stopped."
     end
 end
-table.insert(ballistic_connections, missile_button.Activated:Connect(function()
+table.insert(ballistic_connections, missile_mode.missile_button.Activated:Connect(function()
     set_missile_enabled(not missile_mode.enabled)
 end))
 
-local function missile_visible_point(from, vehicle, target_model)
+function missile_mode.missile_visible_point(from, vehicle, target_model)
     if not target_model or not target_model:IsA("Model") then return nil end
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
@@ -1545,7 +1545,7 @@ local function terrain_clearance(from, target, vehicle, target_model)
 end
 
 local function ensure_missile_scope(settings)
-    if missile_session and missile_session.weapon == settings.weapon and missile_session.seat == settings.seat then
+    if missile_mode.missile_session and missile_mode.missile_session.weapon == settings.weapon and missile_mode.missile_session.seat == settings.seat then
         return true
     end
     release_missile_controls()
@@ -1553,14 +1553,14 @@ local function ensure_missile_scope(settings)
     local gui = LocalPlayer.PlayerGui:FindFirstChild("GunAim")
     if not operating or operating.Value ~= settings.weapon.Parent.Parent or not gui then return false end
     local command = settings.gunner.Data.CmdAngle
-    missile_session = {weapon = settings.weapon, seat = settings.seat, command = command,
+    missile_mode.missile_session = {weapon = settings.weapon, seat = settings.seat, command = command,
         old_type = command:GetAttribute("type"), opened_scope = not gui.Aim.Visible,
         shell = settings.shell}
     if not gui.Aim.Visible then settings.gunner.Mobile.Aim:Fire() end
     return true
 end
 
-local function missile_sight_frame(settings)
+function missile_mode.missile_sight_frame(settings)
     local camera_ref = settings.muzzle:FindFirstChild("CamValue")
     local sight = camera_ref and camera_ref.Value
     if sight then
@@ -1575,7 +1575,7 @@ local function missile_sight_frame(settings)
     return CFrame.lookAt(muzzle.Position, muzzle.Position - muzzle.LookVector, muzzle.UpVector)
 end
 
-local function missile_axis_error(frame, point)
+function missile_mode.missile_axis_error(frame, point)
     local delta = point - frame.Position
     if delta.Magnitude < 0.001 then return 0, 0, 0 end
     local direction = frame:VectorToObjectSpace(delta.Unit)
@@ -1586,31 +1586,31 @@ local function missile_axis_error(frame, point)
 end
 
 local function steer_to(settings, point)
-    local yaw, pitch = missile_axis_error(missile_sight_frame(settings), point)
+    local yaw, pitch = missile_mode.missile_axis_error(missile_mode.missile_sight_frame(settings), point)
     if math.abs(yaw) < math.rad(0.05) then yaw = 0 end
     if math.abs(pitch) < math.rad(0.05) then pitch = 0 end
-    local command = missile_session.command
+    local command = missile_mode.missile_session.command
     command:SetAttribute("type", "none")
     command.Value = Vector3.new(math.clamp(yaw, -0.035, 0.035),
         math.clamp(pitch, -0.035, 0.035), os.clock())
 end
 
-local function missile_shot(shot)
+function missile_mode.missile_shot(shot)
     if not missile_mode.enabled or not selected_target or type(shot) ~= "table" or shot.replicate ~= true then return end
     local settings = get_missile_weapon()
-    if not settings or not missile_session then return end
+    if not settings or not missile_mode.missile_session then return end
     local misc = shot.misc
     if not misc or misc.weaponfolder ~= settings.weapon then return end
     if typeof(shot.originpos) ~= "CFrame" or typeof(shot.direction) ~= "Vector3" then return end
-    missile_shot_count += 1
-    if tank_missile_active then
+    missile_mode.missile_shot_count += 1
+    if tank_auto.tank_missile_active then
         tank_auto.missileLastLaunch = os.clock()
         tank_auto.missileReadySince = nil
     end
     local launch_point
     local target, target_model = target_position()
     if target then
-        target = missile_visible_point(shot.originpos.Position, settings.vehicle, target_model) or target
+        target = missile_mode.missile_visible_point(shot.originpos.Position, settings.vehicle, target_model) or target
         local height, obstacle = terrain_clearance(shot.originpos.Position, target,
             settings.vehicle, target_model)
         if height and obstacle then
@@ -1622,28 +1622,28 @@ local function missile_shot(shot)
             end
         end
     end
-    missile_pending = {settings = settings, position = shot.originpos.Position,
+    missile_mode.missile_pending = {settings = settings, position = shot.originpos.Position,
         direction = shot.direction.Unit, received = os.clock(), model = settings.shell.OverrideProjectileModel,
         launch_point = launch_point}
-    missile_status.Text = "Fired • The missile is being positioned."
+    missile_mode.missile_status.Text = "Fired • The missile is being positioned."
 end
-missile_mode.on_shot = missile_shot
+missile_mode.on_shot = missile_mode.missile_shot
 
-local function missile_part(part)
-    local shot = missile_pending
+function missile_mode.missile_part(part)
+    local shot = missile_mode.missile_pending
     if not shot or os.clock() - shot.received > 0.8 or part.Name ~= shot.model then return end
     local displacement = part.Position - shot.position
     if displacement:Dot(shot.direction) < -5 or displacement.Magnitude > 150 then return end
-    missile_acquired_count += 1
-    missile_flight = {part = part, settings = shot.settings, started = os.clock(),
+    missile_mode.missile_acquired_count += 1
+    missile_mode.missile_flight = {part = part, settings = shot.settings, started = os.clock(),
         previous = part.Position, last_motion = os.clock(), closest = math.huge,
         obstacle_frames = 0, clear_frames = 0,
         launch_position = shot.position, launch_point = shot.launch_point,
         speed = nil, speed_sample_time = os.clock()}
-    missile_pending = nil
-    missile_status.Text = "Navigation force • + stop"
+    missile_mode.missile_pending = nil
+    missile_mode.missile_status.Text = "Navigation force • + stop"
 end
-missile_mode.on_part = missile_part
+missile_mode.on_part = missile_mode.missile_part
 
 local function update_missile()
     if not missile_mode.enabled then return end
@@ -1654,40 +1654,40 @@ local function update_missile()
     local settings, reason = get_missile_weapon()
     if not settings then release_missile_controls(reason) return end
     if not ensure_missile_scope(settings) then
-        missile_status.Text = "Waiting for turret alignment"
+        missile_mode.missile_status.Text = "Waiting for turret alignment"
         return
     end
     local target, target_model = target_position()
     if not target then release_missile_controls("The target is gone.") return end
-    local visible = missile_visible_point(settings.muzzle.Position, settings.vehicle, target_model)
+    local visible = missile_mode.missile_visible_point(settings.muzzle.Position, settings.vehicle, target_model)
     if visible then target = visible end
     local now = os.clock()
-    if missile_pending then
+    if missile_mode.missile_pending then
         for part, timestamp in pairs(recent_parts) do
-            if timestamp >= missile_pending.received - 0.2 and part.Parent == workspace.Terrain then
-                missile_part(part)
-                if missile_flight then break end
+            if timestamp >= missile_mode.missile_pending.received - 0.2 and part.Parent == workspace.Terrain then
+                missile_mode.missile_part(part)
+                if missile_mode.missile_flight then break end
             end
         end
     end
-    if missile_pending and now - missile_pending.received > 0.8 then
-        missile_pending = nil
-        missile_status.Text = "Can't find the missile • Keep aiming."
+    if missile_mode.missile_pending and now - missile_mode.missile_pending.received > 0.8 then
+        missile_mode.missile_pending = nil
+        missile_mode.missile_status.Text = "Can't find the missile • Keep aiming."
     end
     local from = settings.muzzle.Position
-    if missile_flight then
-        local flight = missile_flight
+    if missile_mode.missile_flight then
+        local flight = missile_mode.missile_flight
         if flight.settings.weapon ~= settings.weapon or not flight.part:IsDescendantOf(workspace)
             or now - flight.started > settings.shell.Lifetime + 1 then
-            missile_last_report = {closest_studs = flight.closest, last_studs = (flight.previous - target).Magnitude,
+            missile_mode.missile_last_report = {closest_studs = flight.closest, last_studs = (flight.previous - target).Magnitude,
                 closest_position = flight.closest_position and tostring(flight.closest_position),
                 closest_target = flight.closest_target and tostring(flight.closest_target),
-                missile_speed = flight.speed, target_speed = missile_target_velocity.Magnitude,
+                missile_speed = flight.speed, target_speed = missile_mode.missile_target_velocity.Magnitude,
                 last_position = tostring(flight.previous), target_position = tostring(target),
                 duration = now - flight.started, obstacle_frames = flight.obstacle_frames,
                 clear_frames = flight.clear_frames}
-            missile_flight = nil
-            missile_status.Text = "Missile flight ended • Select another target"
+            missile_mode.missile_flight = nil
+            missile_mode.missile_status.Text = "Missile flight ended • Select another target"
         else
             local pos = flight.part.Position
             local movement = (pos - flight.previous).Magnitude
@@ -1708,15 +1708,15 @@ local function update_missile()
                 flight.closest_position, flight.closest_target = pos, target
             end
             if now - flight.last_motion > 0.7 then
-                missile_last_report = {closest_studs = flight.closest, last_studs = (pos - target).Magnitude,
+                missile_mode.missile_last_report = {closest_studs = flight.closest, last_studs = (pos - target).Magnitude,
                     closest_position = flight.closest_position and tostring(flight.closest_position),
                     closest_target = flight.closest_target and tostring(flight.closest_target),
-                    missile_speed = flight.speed, target_speed = missile_target_velocity.Magnitude,
+                    missile_speed = flight.speed, target_speed = missile_mode.missile_target_velocity.Magnitude,
                     last_position = tostring(pos), target_position = tostring(target),
                     duration = now - flight.started, obstacle_frames = flight.obstacle_frames,
                     clear_frames = flight.clear_frames}
-                missile_flight = nil
-                missile_status.Text = "The missile has stopped."
+                missile_mode.missile_flight = nil
+                missile_mode.missile_status.Text = "The missile has stopped."
             else
                 from = pos
             end
@@ -1731,30 +1731,30 @@ local function update_missile()
         if part then velocity = part.AssemblyLinearVelocity end
     end
     local motion_point = target_model and getModelPosition(target_model) or target
-    if missile_motion_target ~= selected_target then
-        missile_motion_target, missile_motion_position, missile_motion_time =
+    if missile_mode.missile_motion_target ~= selected_target then
+        missile_mode.missile_motion_target, missile_mode.missile_motion_position, missile_mode.missile_motion_time =
             selected_target, motion_point, now
-        missile_target_velocity = velocity
-    elseif now - missile_motion_time >= 0.1 then
-        local measured = (motion_point - missile_motion_position) / (now - missile_motion_time)
+        missile_mode.missile_target_velocity = velocity
+    elseif now - missile_mode.missile_motion_time >= 0.1 then
+        local measured = (motion_point - missile_mode.missile_motion_position) / (now - missile_mode.missile_motion_time)
         if measured.Magnitude < 300 then
-            missile_target_velocity = missile_target_velocity:Lerp(measured, 0.35)
+            missile_mode.missile_target_velocity = missile_mode.missile_target_velocity:Lerp(measured, 0.35)
         end
-        missile_motion_position, missile_motion_time = motion_point, now
+        missile_mode.missile_motion_position, missile_mode.missile_motion_time = motion_point, now
     end
-    velocity = missile_target_velocity * 0.75 + velocity * 0.25
-    local observed_speed = missile_flight and missile_flight.speed
+    velocity = missile_mode.missile_target_velocity * 0.75 + velocity * 0.25
+    local observed_speed = missile_mode.missile_flight and missile_mode.missile_flight.speed
     local estimated_speed = observed_speed or settings.shell.MuzzleSpeed * 0.35
     local travel_time = math.clamp((target - from).Magnitude / math.max(estimated_speed, 100), 0, 8)
     local lead = velocity * travel_time
     if lead.Magnitude > 450 then lead = lead.Unit * 450 end
     -- Lead moving targets only a short distance; full time-of-flight lead can
     -- drive a SACLOS missile past the target when its turn rate is limited.
-    local direct_guidance = tank_missile_active or settings.shell.Behavior == "LGM"
+    local direct_guidance = tank_auto.tank_missile_active or settings.shell.Behavior == "LGM"
     local predicted_target = target + lead
     if direct_guidance then
         predicted_target = target
-        if tank_missile_active and missile_flight and target_model then
+        if tank_auto.tank_missile_active and missile_mode.missile_flight and target_model then
             local _, size = target_model:GetBoundingBox()
             local radius = math.clamp(math.min(size.X, size.Y, size.Z) * 0.35, 2, 10)
             local short_lead = velocity * math.clamp(travel_time * 0.08, 0, 0.3)
@@ -1765,49 +1765,49 @@ local function update_missile()
         end
     end
     local guided_target = predicted_target
-    if direct_guidance and not (tank_missile_active and missile_flight) then
-        missile_target_height, missile_obstacle_position = nil, nil
-    elseif now - missile_last_scan > 0.25 then
-        missile_target_height, missile_obstacle_position = terrain_clearance(from,
+    if direct_guidance and not (tank_auto.tank_missile_active and missile_mode.missile_flight) then
+        missile_mode.missile_target_height, missile_mode.missile_obstacle_position = nil, nil
+    elseif now - missile_mode.missile_last_scan > 0.25 then
+        missile_mode.missile_target_height, missile_mode.missile_obstacle_position = terrain_clearance(from,
             guided_target, settings.vehicle, target_model)
-        missile_last_scan = now
+        missile_mode.missile_last_scan = now
     end
     local point = guided_target
-    if missile_flight then
-        if missile_target_height then missile_flight.obstacle_frames += 1
-        else missile_flight.clear_frames += 1 end
+    if missile_mode.missile_flight then
+        if missile_mode.missile_target_height then missile_mode.missile_flight.obstacle_frames += 1
+        else missile_mode.missile_flight.clear_frames += 1 end
     end
-    if missile_target_height and missile_obstacle_position then
+    if missile_mode.missile_target_height and missile_mode.missile_obstacle_position then
         local horizontal = Vector3.new(guided_target.X - from.X, 0, guided_target.Z - from.Z)
         if horizontal.Magnitude > 40 then
-            local near_launch = not missile_flight and
-                (missile_obstacle_position - from).Magnitude < 150
+            local near_launch = not missile_mode.missile_flight and
+                (missile_mode.missile_obstacle_position - from).Magnitude < 150
             local offset = near_launch and 70 or math.clamp(horizontal.Magnitude * 0.3, 250, 500)
-            local beyond = missile_obstacle_position + horizontal.Unit * offset
-            point = Vector3.new(beyond.X, math.max(missile_target_height, from.Y + 12), beyond.Z)
+            local beyond = missile_mode.missile_obstacle_position + horizontal.Unit * offset
+            point = Vector3.new(beyond.X, math.max(missile_mode.missile_target_height, from.Y + 12), beyond.Z)
         end
-        missile_status.Text = "Guiding above the obstacle • + Stop"
-    elseif missile_flight then
-        missile_status.Text = "Clear approach • Guiding toward target"
+        missile_mode.missile_status.Text = "Guiding above the obstacle • + Stop"
+    elseif missile_mode.missile_flight then
+        missile_mode.missile_status.Text = "Clear approach • Guiding toward target"
     end
-    if missile_flight and missile_flight.launch_point
-        and (from - missile_flight.launch_position).Magnitude < 120 then
-        point = missile_flight.launch_point
-        missile_status.Text = "Climbing over terrain • + Stop"
+    if missile_mode.missile_flight and missile_mode.missile_flight.launch_point
+        and (from - missile_mode.missile_flight.launch_position).Magnitude < 120 then
+        point = missile_mode.missile_flight.launch_point
+        missile_mode.missile_status.Text = "Climbing over terrain • + Stop"
     end
-    if not missile_flight and not missile_pending then
-        local frame = missile_sight_frame(settings)
+    if not missile_mode.missile_flight and not missile_mode.missile_pending then
+        local frame = missile_mode.missile_sight_frame(settings)
         local desired = point - frame.Position
         if desired.Magnitude > 1 then
-            local _, _, error_angle = missile_axis_error(frame, point)
-            missile_aim_error = error_angle
-            missile_status.Text = missile_aim_error <= (tank_missile_active and 0.5 or 1.5)
+            local _, _, error_angle = missile_mode.missile_axis_error(frame, point)
+            missile_mode.missile_aim_error = error_angle
+            missile_mode.missile_status.Text = missile_mode.missile_aim_error <= (tank_auto.tank_missile_active and 0.5 or 1.5)
                 and "Ready to shoot • Line of sight is straight."
-                or string.format("Wait for the turret to aim straight • %.1f°", missile_aim_error)
+                or string.format("Wait for the turret to aim straight • %.1f°", missile_mode.missile_aim_error)
         end
     end
-    if now - missile_last_command >= 0.1 then
-        missile_last_command = now
+    if now - missile_mode.missile_last_command >= 0.1 then
+        missile_mode.missile_last_command = now
         steer_to(settings, point)
     end
 end
@@ -1821,84 +1821,84 @@ missile_mode.stop = function() set_missile_enabled(false) end
 missile_mode.set = set_missile_enabled
 missile_mode.weapon = get_missile_weapon
 missile_mode.clearance = terrain_clearance
-missile_mode.axes = missile_axis_error
+missile_mode.axes = missile_mode.missile_axis_error
 missile_mode.status = function()
     return {enabled = missile_mode.enabled, selected = selected_target and selected_target.Name,
-        flying = missile_flight ~= nil, pending = missile_pending ~= nil, shots = missile_shot_count,
-        acquired = missile_acquired_count, report = missile_last_report,
-        aim_error = missile_aim_error,
-        missile_speed = missile_flight and missile_flight.speed,
-        target_speed = missile_target_velocity.Magnitude,
-        current_distance = missile_flight and missile_flight.closest,
-        text = missile_status.Text}
+        flying = missile_mode.missile_flight ~= nil, pending = missile_mode.missile_pending ~= nil, shots = missile_mode.missile_shot_count,
+        acquired = missile_mode.missile_acquired_count, report = missile_mode.missile_last_report,
+        aim_error = missile_mode.missile_aim_error,
+        missile_speed = missile_mode.missile_flight and missile_mode.missile_flight.speed,
+        target_speed = missile_mode.missile_target_velocity.Magnitude,
+        current_distance = missile_mode.missile_flight and missile_mode.missile_flight.closest,
+        text = missile_mode.missile_status.Text}
 end
 missile_mode.autoStart = function(target)
     missile_mode.enabled = true
     if selected_target ~= target then
         select_target(target)
-        missile_aim_error = nil
+        missile_mode.missile_aim_error = nil
         tank_auto.missileReadySince = nil
     end
-    missile_button.Text = "Missile guidance • Auto"
+    missile_mode.missile_button.Text = "Missile guidance • Auto"
     return get_missile_weapon()
 end
 missile_mode.autoReady = function()
-    return missile_mode.enabled and not missile_pending and not missile_flight
-        and missile_aim_error and missile_aim_error <= 0.5
+    return missile_mode.enabled and not missile_mode.missile_pending and not missile_mode.missile_flight
+        and missile_mode.missile_aim_error and missile_mode.missile_aim_error <= 0.5
 end
 missile_mode.autoBusy = function()
-    return missile_pending ~= nil or missile_flight ~= nil
+    return missile_mode.missile_pending ~= nil or missile_mode.missile_flight ~= nil
 end
 missile_mode.autoStop = function()
     missile_mode.enabled = false
-    missile_aim_error = nil
+    missile_mode.missile_aim_error = nil
     tank_auto.missileReadySince = nil
-    missile_button.Text = "Missile guidance • Off"
+    missile_mode.missile_button.Text = "Missile guidance • Off"
     release_missile_controls()
 end
 
 
-local tank_button = Instance.new("TextButton")
-tank_button.Name = "TankAutoFire"
-tank_button.Size = UDim2.fromOffset(166, 30)
-tank_button.Position = UDim2.fromOffset(12, 483)
-tank_button.BackgroundColor3 = Color3.fromRGB(65, 79, 46)
-tank_button.TextColor3 = Color3.new(1, 1, 1)
-tank_button.TextSize = 14
-tank_button.Text = "Tank auto fire • Off"
-tank_button.Parent = panel
-table.insert(collapsible, tank_button)
-local tank_corner = Instance.new("UICorner")
-tank_corner.CornerRadius = UDim.new(0, 7)
-tank_corner.Parent = tank_button
-local tank_status = Instance.new("TextLabel")
-tank_status.Size = UDim2.fromOffset(190, 42)
-tank_status.Position = UDim2.fromOffset(182, 480)
-tank_status.BackgroundTransparency = 1
-tank_status.TextColor3 = Color3.fromRGB(191, 226, 151)
-tank_status.TextSize = 12
-tank_status.TextWrapped = true
-tank_status.Text = "Search for tank targets • Close"
-tank_status.Parent = panel
-table.insert(collapsible, tank_status)
+tank_auto.tank_button = Instance.new("TextButton")
+tank_auto.tank_button.Name = "TankAutoFire"
+tank_auto.tank_button.Size = UDim2.fromOffset(166, 30)
+tank_auto.tank_button.Position = UDim2.fromOffset(12, 483)
+tank_auto.tank_button.BackgroundColor3 = Color3.fromRGB(65, 79, 46)
+tank_auto.tank_button.TextColor3 = Color3.new(1, 1, 1)
+tank_auto.tank_button.TextSize = 14
+tank_auto.tank_button.Text = "Tank auto fire • Off"
+tank_auto.tank_button.Parent = panel
+table.insert(collapsible, tank_auto.tank_button)
+tank_auto.tank_corner = Instance.new("UICorner")
+tank_auto.tank_corner.CornerRadius = UDim.new(0, 7)
+tank_auto.tank_corner.Parent = tank_auto.tank_button
+tank_auto.tank_status = Instance.new("TextLabel")
+tank_auto.tank_status.Size = UDim2.fromOffset(190, 42)
+tank_auto.tank_status.Position = UDim2.fromOffset(182, 480)
+tank_auto.tank_status.BackgroundTransparency = 1
+tank_auto.tank_status.TextColor3 = Color3.fromRGB(191, 226, 151)
+tank_auto.tank_status.TextSize = 12
+tank_auto.tank_status.TextWrapped = true
+tank_auto.tank_status.Text = "Search for tank targets • Close"
+tank_auto.tank_status.Parent = panel
+table.insert(collapsible, tank_auto.tank_status)
 
-local tank_solution, tank_last_scan, tank_last_shot, tank_ready_since
-local tank_last_heli_scan = 0
-local tank_target_lost_since
-local tank_reload_before, tank_shots = false, 0
+tank_auto.tank_solution, tank_auto.tank_last_scan, tank_auto.tank_last_shot, tank_auto.tank_ready_since = nil
+tank_auto.tank_last_heli_scan = 0
+tank_auto.tank_target_lost_since = nil
+tank_auto.tank_reload_before, tank_auto.tank_shots = false, 0
 tank_auto.observedRounds = 0
 tank_auto.fireWeapon = nil
-local tank_stalled_since, tank_blocked = nil, {}
-local tank_crew_cleared = setmetatable({}, {__mode = "k"})
-local tank_best_error = math.huge
-local tank_firing_table = require(ReplicatedStorage.PHRST.Shells.FiringTable)
-local tank_shell_cache = {}
-local tank_last_switch = 0
-local tank_near_heli
-local TANK_MG_HELI_RANGE = 1800
-local TANK_MG_HELI_FLIGHT = 0.9
-local tank_heli_fallback_cache = setmetatable({}, {__mode = "k"})
-local function tank_shell_rank(shell)
+tank_auto.tank_stalled_since, tank_auto.tank_blocked = nil, {}
+tank_auto.tank_crew_cleared = setmetatable({}, {__mode = "k"})
+tank_auto.tank_best_error = math.huge
+tank_auto.tank_firing_table = require(ReplicatedStorage.PHRST.Shells.FiringTable)
+tank_auto.tank_shell_cache = {}
+tank_auto.tank_last_switch = 0
+tank_auto.tank_near_heli = nil
+tank_auto.TANK_MG_HELI_RANGE = 1800
+tank_auto.TANK_MG_HELI_FLIGHT = 0.9
+tank_auto.tank_heli_fallback_cache = setmetatable({}, {__mode = "k"})
+function tank_auto.tank_shell_rank(shell)
     if not shell or shell.Behavior ~= "Default" or shell.KSTAM or shell.BoostTime
         or type(shell.MuzzleSpeed) ~= "number" then return 0 end
     local display = tostring(shell.DisplayType or ""):upper()
@@ -1906,7 +1906,7 @@ local function tank_shell_rank(shell)
     if display:find("SMOKE", 1, true) or shell_type == "SMOKE" then return 0 end
     -- Tank cannons remain valid against vehicles; the sustained-fire rule applies to helicopters.
     if shell.Classification == "Machine Gun" then
-        if tank_target and Players:GetPlayerFromCharacter(tank_target) then return 6 end
+        if tank_auto.tank_target and Players:GetPlayerFromCharacter(tank_auto.tank_target) then return 6 end
         return 1
     end
     if shell.Classification == "Grenade Launcher" or shell.Classification == "Mortar" then return 2 end
@@ -1935,49 +1935,49 @@ tank_auto.airProximityForWeapon = function(weapon)
     end
     return best
 end
-local function tank_weapon_has_ammo(weapon)
+function tank_auto.tank_weapon_has_ammo(weapon)
     local state, index = ammo_ui.weaponState(weapon)
     if not state or not index or not state.weapons[index] then return false end
     local info = state.weapons[index]
     local loaded = weapon:FindFirstChild("CurrentlyLoaded")
     local loaded_shell = loaded and shell_modules[weapon.Name .. ":" .. loaded.Value]
-    if info.chamber and tank_shell_rank(loaded_shell) > 0 then return true end
+    if info.chamber and tank_auto.tank_shell_rank(loaded_shell) > 0 then return true end
     if info.reload and info.reload.shell then
         local key = shell_modules.ShellNames[info.reload.shell]
-        if key and tank_shell_rank(shell_modules[key]) > 0 then return true end
+        if key and tank_auto.tank_shell_rank(shell_modules[key]) > 0 then return true end
     end
-    if (info.magazine or 0) > 0 and tank_shell_rank(loaded_shell) > 0 then return true end
+    if (info.magazine or 0) > 0 and tank_auto.tank_shell_rank(loaded_shell) > 0 then return true end
     local config = state.configs[index]
     for id in pairs(config and config.allowed or {}) do
         local key = shell_modules.ShellNames[id]
         local shell = key and shell_modules[key]
-        if tank_shell_rank(shell) > 0 and ammo_state.available(state, index, id) > 0 then
+        if tank_auto.tank_shell_rank(shell) > 0 and ammo_state.available(state, index, id) > 0 then
             return true
         end
     end
     return false
 end
-local function tank_shell_for(weapon)
+function tank_auto.tank_shell_for(weapon)
     local loaded = weapon:FindFirstChild("CurrentlyLoaded")
     local active = loaded and shell_modules[weapon.Name .. ":" .. loaded.Value]
-    if tank_shell_rank(active) > 0 then
-        tank_shell_cache[weapon] = active
-        return active, tank_shell_rank(active)
+    if tank_auto.tank_shell_rank(active) > 0 then
+        tank_auto.tank_shell_cache[weapon] = active
+        return active, tank_auto.tank_shell_rank(active)
     end
-    local remembered = shell_snapshots[weapon] or tank_shell_cache[weapon]
-    if tank_shell_rank(remembered) > 0 then return remembered, tank_shell_rank(remembered) end
+    local remembered = shell_snapshots[weapon] or tank_auto.tank_shell_cache[weapon]
+    if tank_auto.tank_shell_rank(remembered) > 0 then return remembered, tank_auto.tank_shell_rank(remembered) end
     local best, rank = nil, 0
     local prefix = weapon.Name .. ":"
     for key, shell in pairs(shell_modules) do
         if type(key) == "string" and key:sub(1, #prefix) == prefix then
-            local candidate_rank = tank_shell_rank(shell)
+            local candidate_rank = tank_auto.tank_shell_rank(shell)
             if candidate_rank > rank then best, rank = shell, candidate_rank end
         end
     end
-    if best then tank_shell_cache[weapon] = best end
+    if best then tank_auto.tank_shell_cache[weapon] = best end
     return best, rank
 end
-local function tank_settings()
+function tank_auto.tank_settings()
     local character = LocalPlayer.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local seat = humanoid and humanoid.SeatPart
@@ -1997,8 +1997,8 @@ local function tank_settings()
         local weapons = turret:FindFirstChild("Weapons")
         if control and control.Value == seat and weapons then
             for _, candidate in ipairs(weapons:GetChildren()) do
-                local candidate_shell, candidate_rank = tank_shell_for(candidate)
-                if candidate_rank > 0 and tank_weapon_has_ammo(candidate) then
+                local candidate_shell, candidate_rank = tank_auto.tank_shell_for(candidate)
+                if candidate_rank > 0 and tank_auto.tank_weapon_has_ammo(candidate) then
                     local candidate_proxy = tank_auto.airProximityForWeapon(candidate)
                     if candidate_proxy and (not proxy_shell
                         or candidate_proxy.MuzzleSpeed > proxy_shell.MuzzleSpeed) then
@@ -2017,25 +2017,25 @@ local function tank_settings()
         end
     end
     local heli_fallback = not has_autocannon and machine_gun
-        and tank_near_heli(vehicle, machine_gun)
+        and tank_auto.tank_near_heli(vehicle, machine_gun)
     if heli_fallback and not proxy_weapon then weapon = machine_gun end
-    local target_type = tank_target and tostring(tank_target:GetAttribute("Type") or ""):lower()
+    local target_type = tank_auto.tank_target and tostring(tank_auto.tank_target:GetAttribute("Type") or ""):lower()
     if proxy_weapon and (target_type == "heli" or target_type == "helicopter"
-        or not tank_target and rank <= 4) then
+        or not tank_auto.tank_target and rank <= 4) then
         weapon = proxy_weapon
     end
     if not weapon then return nil, "This seat does not have a supporting main gun." end
     if selected ~= weapon then
-        if os.clock() - tank_last_switch > 1 then
-            tank_last_switch = os.clock()
+        if os.clock() - tank_auto.tank_last_switch > 1 then
+            tank_auto.tank_last_switch = os.clock()
             gunner.Weapons.Data.Switch:Fire(weapon)
         end
         return nil, "Selecting main gun •" .. weapon.Name
     end
-    local shell = tank_shell_for(weapon)
+    local shell = tank_auto.tank_shell_for(weapon)
     local loaded = weapon:FindFirstChild("CurrentlyLoaded")
     local chamber_shell = loaded and shell_modules[weapon.Name .. ":" .. loaded.Value]
-    if chamber_shell and tank_shell_rank(chamber_shell) == 0 then
+    if chamber_shell and tank_auto.tank_shell_rank(chamber_shell) == 0 then
         return nil, "Wait for the main gun's normal projectile."
     end
     local origin, muzzle = unwrap_muzzle(weapon:FindFirstChild("CurrentMuzzle") or weapon:FindFirstChild("Muzzle"))
@@ -2048,7 +2048,7 @@ local function tank_settings()
         infantryAutoFallback=has_autocannon and machine_gun == nil,
         airProxyShell=weapon == proxy_weapon and proxy_shell or nil}
 end
-local function tank_tree(hit)
+function tank_auto.tank_tree(hit)
     local node = hit
     while node and node ~= workspace do
         local name = node.Name:lower()
@@ -2058,7 +2058,7 @@ local function tank_tree(hit)
         node = node.Parent
     end
 end
-local function tank_clear(settings, target_model, solution)
+function tank_auto.tank_clear(settings, target_model, solution)
     -- The target can move well clear of its current position during flight.
     -- Test the route to its predicted position against terrain and other vehicles.
     local ignored = {settings.model, target_model, LocalPlayer.Character}
@@ -2078,7 +2078,7 @@ local function tank_clear(settings, target_model, solution)
                     <= math.max(solution.radius + 2, 4) then
                     return true
                 end
-                local tree = tank_tree(hit.Instance)
+                local tree = tank_auto.tank_tree(hit.Instance)
                 if not tree then return false end
                 table.insert(ignored, tree)
             end
@@ -2087,7 +2087,7 @@ local function tank_clear(settings, target_model, solution)
     end
     return true
 end
-local function tank_countdown(model)
+function tank_auto.tank_countdown(model)
     if not model then return false end
     for key, value in pairs(model:GetAttributes()) do
         local name = tostring(key):lower()
@@ -2118,7 +2118,7 @@ local function tank_countdown(model)
     end
     return false
 end
-local function tank_alive(model)
+function tank_auto.tank_alive(model)
     local player = model and Players:GetPlayerFromCharacter(model)
     if player then
         local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -2128,24 +2128,24 @@ local function tank_alive(model)
     if not model or not model.Parent or model:GetAttribute("Exploded") then return false end
     local occupied = model:GetAttribute("Occupied")
     if occupied == false then
-        tank_crew_cleared[model] = true
+        tank_auto.tank_crew_cleared[model] = true
         return false
     elseif occupied == true then
-        tank_crew_cleared[model] = nil
-    elseif tank_crew_cleared[model] then
+        tank_auto.tank_crew_cleared[model] = nil
+    elseif tank_auto.tank_crew_cleared[model] then
         return false
     end
-    if tank_countdown(model) then
-        tank_blocked[model] = os.clock() + 5
+    if tank_auto.tank_countdown(model) then
+        tank_auto.tank_blocked[model] = os.clock() + 5
         return false
     end
     return tostring(model:GetAttribute("Team")) ~= tostring(LocalPlayer.TeamColor)
 end
-local function tank_is_heli(model)
+function tank_auto.tank_is_heli(model)
     local kind = model and tostring(model:GetAttribute("Type") or ""):lower()
     return kind == "heli" or kind == "helicopter"
 end
-local function tank_elevation_reachable(settings, angle)
+function tank_auto.tank_elevation_reachable(settings, angle)
     local turret = settings.weapon.Parent and settings.weapon.Parent.Parent
     local info = turret and turret:FindFirstChild("TurretInfo")
     if not info then return true end
@@ -2156,9 +2156,9 @@ local function tank_elevation_reachable(settings, angle)
     local degrees = math.deg(angle)
     return (not low or degrees >= low + 1) and (not high or degrees <= high - 1)
 end
-tank_near_heli = function(vehicle, weapon)
+tank_auto.tank_near_heli = function(vehicle, weapon)
     local now = os.clock()
-    local cached = tank_heli_fallback_cache[vehicle]
+    local cached = tank_auto.tank_heli_fallback_cache[vehicle]
     if cached and cached.weapon == weapon and now - cached.time < 0.25 then
         return cached.target
     end
@@ -2167,15 +2167,15 @@ tank_near_heli = function(vehicle, weapon)
     local folder = workspace:FindFirstChild("SpawnedVehicles")
     if not origin or not folder then return nil end
     for _, model in ipairs(folder:GetChildren()) do
-        if model:IsA("Model") and tank_is_heli(model) and tank_alive(model)
-            and (tank_blocked[model] or 0) < os.clock() then
+        if model:IsA("Model") and tank_auto.tank_is_heli(model) and tank_auto.tank_alive(model)
+            and (tank_auto.tank_blocked[model] or 0) < os.clock() then
             local point = getModelPosition(model)
             local offset = point and point - origin
             local distance = offset and offset.Magnitude
-            if distance and distance >= 50 and distance <= TANK_MG_HELI_RANGE then
+            if distance and distance >= 50 and distance <= tank_auto.TANK_MG_HELI_RANGE then
                 local horizontal = Vector3.new(offset.X, 0, offset.Z).Magnitude
                 local angle = math.atan2(offset.Y, horizontal)
-                if tank_elevation_reachable({weapon=weapon}, angle) then
+                if tank_auto.tank_elevation_reachable({weapon=weapon}, angle) then
                     local ignored = {vehicle, model, LocalPlayer.Character}
                     local params = RaycastParams.new()
                     params.FilterType = Enum.RaycastFilterType.Exclude
@@ -2185,12 +2185,12 @@ tank_near_heli = function(vehicle, weapon)
                         params.FilterDescendantsInstances = ignored
                         local hit = workspace:Raycast(origin, offset, params)
                         if not hit then break end
-                        local tree = tank_tree(hit.Instance)
+                        local tree = tank_auto.tank_tree(hit.Instance)
                         if not tree then clear = false break end
                         table.insert(ignored, tree)
                     end
                     if clear then
-                        tank_heli_fallback_cache[vehicle] = {weapon=weapon, time=now,
+                        tank_auto.tank_heli_fallback_cache[vehicle] = {weapon=weapon, time=now,
                             target=model}
                         return model
                     end
@@ -2198,10 +2198,10 @@ tank_near_heli = function(vehicle, weapon)
             end
         end
     end
-    tank_heli_fallback_cache[vehicle] = {weapon=weapon, time=now}
+    tank_auto.tank_heli_fallback_cache[vehicle] = {weapon=weapon, time=now}
 end
-local function tank_missile_candidate(target, conventional)
-    if not target or Players:GetPlayerFromCharacter(target) or not tank_alive(target) then return nil end
+function tank_auto.tank_missile_candidate(target, conventional)
+    if not target or Players:GetPlayerFromCharacter(target) or not tank_auto.tank_alive(target) then return nil end
     local vehicle_type = tostring(target:GetAttribute("Type") or ""):lower()
     if vehicle_type == "heli" or vehicle_type == "helicopter" or vehicle_type == "aircraft" then return nil end
     local character = LocalPlayer.Character
@@ -2239,7 +2239,7 @@ local function tank_missile_candidate(target, conventional)
                             local _, muzzle = unwrap_muzzle(weapon:FindFirstChild("CurrentMuzzle")
                                 or weapon:FindFirstChild("Muzzle"))
                             if muzzle and (point - muzzle.Position).Magnitude < 6000 then
-                                if missile_visible_point(muzzle.Position, vehicle, target) then
+                                if missile_mode.missile_visible_point(muzzle.Position, vehicle, target) then
                                     return weapon, shell, id
                                 end
                             end
@@ -2250,8 +2250,8 @@ local function tank_missile_candidate(target, conventional)
         end
     end
 end
-local tank_motion_cache = setmetatable({}, {__mode = "k"})
-local function tank_motion(model, part, target)
+tank_auto.tank_motion_cache = setmetatable({}, {__mode = "k"})
+function tank_auto.tank_motion(model, part, target)
     local velocity = part and part.AssemblyLinearVelocity or Vector3.zero
     if part and target then
         local ok, at_point = pcall(part.GetVelocityAtPosition, part, target)
@@ -2260,11 +2260,11 @@ local function tank_motion(model, part, target)
     local position = target or (part and part.Position)
     local now = os.clock()
     local key = part or model
-    local record = tank_motion_cache[key]
+    local record = tank_auto.tank_motion_cache[key]
     if not record then
         record = {time=now, velocity=velocity, position=position, positionTime=now,
             acceleration=Vector3.zero}
-        tank_motion_cache[key] = record
+        tank_auto.tank_motion_cache[key] = record
     elseif now - record.time >= 0.06 then
         local dt = now - record.time
         if dt < 0.6 then
@@ -2304,12 +2304,12 @@ local function tank_motion(model, part, target)
     end
     return velocity, record.acceleration
 end
-local function tank_solve_point(settings, model, target, radius, aim_part)
+function tank_auto.tank_solve_point(settings, model, target, radius, aim_part)
     radius = radius or 1.25
     if not target then return nil, "position" end
     local part = aim_part or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
-    local velocity, acceleration = tank_motion(model, part, target)
-    local firing_point, time = tank_firing_table.solve(settings.shell, settings.origin, target, velocity)
+    local velocity, acceleration = tank_auto.tank_motion(model, part, target)
+    local firing_point, time = tank_auto.tank_firing_table.solve(settings.shell, settings.origin, target, velocity)
     if not firing_point then return nil, "ballistic" end
     if not time or settings.shell.Lifetime and time >= settings.shell.Lifetime then
         return nil, "range"
@@ -2318,7 +2318,7 @@ local function tank_solve_point(settings, model, target, radius, aim_part)
         local correction = acceleration * math.min(time * 0.5, 1.2)
         if correction.Magnitude > 15 then correction = correction.Unit * 15 end
         local adjusted = velocity + correction
-        local second_point, second_time = tank_firing_table.solve(
+        local second_point, second_time = tank_auto.tank_firing_table.solve(
             settings.shell, settings.origin, target, adjusted)
         if second_point then
             firing_point, time, velocity = second_point, second_time, adjusted
@@ -2329,7 +2329,7 @@ local function tank_solve_point(settings, model, target, radius, aim_part)
     local horizontal = Vector3.new(aim.X, 0, aim.Z)
     if horizontal.Magnitude < 1 then return nil, "horizontal" end
     local angle = math.atan2(aim.Y, horizontal.Magnitude)
-    if tank_is_heli(model) and not tank_elevation_reachable(settings, angle) then
+    if tank_auto.tank_is_heli(model) and not tank_auto.tank_elevation_reachable(settings, angle) then
         return nil, "elevation"
     end
     local direction = horizontal.Unit
@@ -2344,13 +2344,13 @@ local function tank_solve_point(settings, model, target, radius, aim_part)
     local solution = {angle=angle, direction=direction, points=points, time=time,
         targetPoint=target, predicted=predicted, radius=radius, residual=residual,
         solvedAt=os.clock(), velocity=velocity}
-    if tank_clear(settings, model, solution) then return solution end
+    if tank_auto.tank_clear(settings, model, solution) then return solution end
     return nil, "blocked"
 end
-local tank_point_cache = setmetatable({}, {__mode = "k"})
-local tank_preferred_part = setmetatable({}, {__mode = "k"})
-local function tank_solve(settings, model)
-    local heli = tank_is_heli(model)
+tank_auto.tank_point_cache = setmetatable({}, {__mode = "k"})
+tank_auto.tank_preferred_part = setmetatable({}, {__mode = "k"})
+function tank_auto.tank_solve(settings, model)
+    local heli = tank_auto.tank_is_heli(model)
     local solve_settings = settings
     if heli and settings.airProxyShell and settings.airProxyShell ~= settings.shell then
         solve_settings = table.clone(settings)
@@ -2369,7 +2369,7 @@ local function tank_solve(settings, model)
             return nil, "automatic gun only"
         end
         local point = getModelPosition(model)
-        if not point or (point - settings.origin).Magnitude > TANK_MG_HELI_RANGE then
+        if not point or (point - settings.origin).Magnitude > tank_auto.TANK_MG_HELI_RANGE then
             return nil, "machine gun range"
         end
     end
@@ -2378,7 +2378,7 @@ local function tank_solve(settings, model)
         return nil, "infantry only"
     end
     local solution
-    local parts = tank_point_cache[model]
+    local parts = tank_auto.tank_point_cache[model]
     if not parts then
         parts = {}
         for _, part in ipairs(model:GetDescendants()) do
@@ -2392,19 +2392,19 @@ local function tank_solve(settings, model)
             local as, bs = a.Size, b.Size
             return as.X * as.Y * as.Z > bs.X * bs.Y * bs.Z
         end)
-        tank_point_cache[model] = parts
+        tank_auto.tank_point_cache[model] = parts
     end
-    local preferred = tank_preferred_part[model]
+    local preferred = tank_auto.tank_preferred_part[model]
     if preferred and preferred:IsDescendantOf(model) then
         local size = preferred.Size
         local dimensions = {size.X, size.Y, size.Z}
         table.sort(dimensions)
-        local radius = tank_is_heli(model)
+        local radius = tank_auto.tank_is_heli(model)
             and math.clamp(dimensions[2] * 0.45, 2, 12)
             or math.clamp(dimensions[2] * 0.4, 0.75, 7)
-        solution = tank_solve_point(solve_settings, model, preferred.Position, radius, preferred)
+        solution = tank_auto.tank_solve_point(solve_settings, model, preferred.Position, radius, preferred)
         if solution and (not heli or settings.shell.Classification ~= "Machine Gun"
-            or solution.time <= TANK_MG_HELI_FLIGHT) then return solution end
+            or solution.time <= tank_auto.TANK_MG_HELI_FLIGHT) then return solution end
     end
     local checked = 0
     for _, part in ipairs(parts) do
@@ -2413,29 +2413,29 @@ local function tank_solve(settings, model)
             local size = part.Size
             local dimensions = {size.X, size.Y, size.Z}
             table.sort(dimensions)
-            local radius = tank_is_heli(model)
+            local radius = tank_auto.tank_is_heli(model)
                 and math.clamp(dimensions[2] * 0.45, 2, 12)
                 or math.clamp(dimensions[2] * 0.4, 0.75, 7)
-            solution = tank_solve_point(solve_settings, model, part.Position, radius, part)
+            solution = tank_auto.tank_solve_point(solve_settings, model, part.Position, radius, part)
             if solution and (not heli or settings.shell.Classification ~= "Machine Gun"
-                or solution.time <= TANK_MG_HELI_FLIGHT) then
-                tank_preferred_part[model] = part
+                or solution.time <= tank_auto.TANK_MG_HELI_FLIGHT) then
+                tank_auto.tank_preferred_part[model] = part
                 return solution
             end
             if checked >= 18 then break end
         end
     end
-    solution = tank_solve_point(solve_settings, model, getModelPosition(model))
+    solution = tank_auto.tank_solve_point(solve_settings, model, getModelPosition(model))
     if solution and (not heli or settings.shell.Classification ~= "Machine Gun"
-        or solution.time <= TANK_MG_HELI_FLIGHT) then return solution end
-    tank_preferred_part[model] = nil
+        or solution.time <= tank_auto.TANK_MG_HELI_FLIGHT) then return solution end
+    tank_auto.tank_preferred_part[model] = nil
     return nil, "blocked"
 end
-local tank_held_shoot
-local tank_missile_weapon
-local tank_last_flight
-local tank_release_at
-local tank_pending_flights = {}
+tank_auto.tank_held_shoot = nil
+tank_auto.tank_missile_weapon = nil
+tank_auto.tank_last_flight = nil
+tank_auto.tank_release_at = nil
+tank_auto.tank_pending_flights = {}
 tank_auto.scanCursor = 1
 tank_auto.scanRetry = setmetatable({}, {__mode = "k"})
 tank_auto.scanPending = false
@@ -2447,30 +2447,30 @@ tank_auto.on_shot = function(shot)
     local misc = shot.misc
     if not tank_auto.fireWeapon or not misc
         or misc.weaponfolder ~= tank_auto.fireWeapon then return end
-    if not tank_held_shoot and os.clock() - (tank_last_shot or 0) > 1 then return end
+    if not tank_auto.tank_held_shoot and os.clock() - (tank_auto.tank_last_shot or 0) > 1 then return end
     tank_auto.observedRounds += 1
 end
-local function tank_release_fire()
-    tank_release_at = nil
-    if tank_held_shoot then
-        pcall(function() tank_held_shoot:Fire("Release") end)
-        tank_held_shoot = nil
+function tank_auto.tank_release_fire()
+    tank_auto.tank_release_at = nil
+    if tank_auto.tank_held_shoot then
+        pcall(function() tank_auto.tank_held_shoot:Fire("Release") end)
+        tank_auto.tank_held_shoot = nil
     end
 end
-tank_auto.release = tank_release_fire
-local function tank_find(settings)
+tank_auto.release = tank_auto.tank_release_fire
+function tank_auto.tank_find(settings)
     local folder = workspace:FindFirstChild("SpawnedVehicles")
     if not folder then return nil end
     local options = {}
     for _, model in ipairs(folder:GetChildren()) do
-        if model:IsA("Model") and model:GetAttribute("Team") and tank_alive(model)
-            and (tank_blocked[model] or 0) < os.clock() then
+        if model:IsA("Model") and model:GetAttribute("Team") and tank_auto.tank_alive(model)
+            and (tank_auto.tank_blocked[model] or 0) < os.clock() then
             local position = getModelPosition(model)
             local distance = position and (position - settings.origin).Magnitude
             if distance and distance > 80 and distance < 10000 then
                 table.insert(options, {model=model, distance=distance,
                     sortDistance=(settings.heliFallback or settings.airProxyShell)
-                        and tank_is_heli(model)
+                        and tank_auto.tank_is_heli(model)
                         and distance - 6000 or nil})
             end
         end
@@ -2508,7 +2508,7 @@ local function tank_find(settings)
         local model = options[index].model
         if (tank_auto.scanRetry[model] or 0) <= started then
             tank_auto.scanAttempts += 1
-            local solution = tank_solve(settings, model)
+            local solution = tank_auto.tank_solve(settings, model)
             if solution then
                 tank_auto.scanLastMs = (os.clock() - started) * 1000
                 tank_auto.scanCursor = 1
@@ -2528,7 +2528,7 @@ local function tank_find(settings)
     tank_auto.scanCursor = (first + budget - 1) % #options + 1
     tank_auto.scanPending = #options > budget
 end
-local function tank_find_infantry(settings)
+function tank_auto.tank_find_infantry(settings)
     local options = {}
     for _, player in ipairs(Players:GetPlayers()) do
         local character = player.Character
@@ -2544,11 +2544,11 @@ local function tank_find_infantry(settings)
     end
     table.sort(options, function(a,b) return a.distance < b.distance end)
     for i = 1, math.min(#options, 12) do
-        local solution = tank_solve(settings, options[i].model)
+        local solution = tank_auto.tank_solve(settings, options[i].model)
         if solution then return options[i].model, solution end
     end
 end
-local function tank_find_missile()
+function tank_auto.tank_find_missile()
     local folder = workspace:FindFirstChild("SpawnedVehicles")
     if not folder then return nil end
     local character = LocalPlayer.Character
@@ -2556,7 +2556,7 @@ local function tank_find_missile()
     if not root then return nil end
     local options = {}
     for _, model in ipairs(folder:GetChildren()) do
-        if model:IsA("Model") and model:GetAttribute("Team") and tank_alive(model) then
+        if model:IsA("Model") and model:GetAttribute("Team") and tank_auto.tank_alive(model) then
             local point = getModelPosition(model)
             local distance = point and (point - root.Position).Magnitude
             if distance and distance > 80 and distance < 6000 then
@@ -2566,47 +2566,47 @@ local function tank_find_missile()
     end
     table.sort(options, function(a, b) return a.distance < b.distance end)
     for i = 1, math.min(#options, 20) do
-        local weapon = tank_missile_candidate(options[i].model, nil)
+        local weapon = tank_auto.tank_missile_candidate(options[i].model, nil)
         if weapon then return options[i].model, weapon end
     end
 end
-local function tank_stop()
-    tank_release_fire()
+function tank_auto.tank_stop()
+    tank_auto.tank_release_fire()
     tank_auto.fireWeapon = nil
-    if tank_missile_active then missile_mode.autoStop() end
-    tank_missile_active, tank_missile_weapon = false, nil
+    if tank_auto.tank_missile_active then missile_mode.autoStop() end
+    tank_auto.tank_missile_active, tank_auto.tank_missile_weapon = false, nil
     tank_auto.enabled = false
-    tank_button.Text = "Tank auto fire • Off"
-    tank_target, tank_solution, tank_ready_since = nil, nil, nil
-    tank_target_lost_since = nil
-    tank_stalled_since, tank_best_error = nil, math.huge
+    tank_auto.tank_button.Text = "Tank auto fire • Off"
+    tank_auto.tank_target, tank_auto.tank_solution, tank_auto.tank_ready_since = nil, nil, nil
+    tank_auto.tank_target_lost_since = nil
+    tank_auto.tank_stalled_since, tank_auto.tank_best_error = nil, math.huge
     select_target(nil)
-    if not tank_reload_before then set_reload_enabled(false) end
-    tank_status.Text = "Automatic shooting has stopped."
+    if not tank_auto.tank_reload_before then set_reload_enabled(false) end
+    tank_auto.tank_status.Text = "Automatic shooting has stopped."
 end
-tank_auto.stop = tank_stop
+tank_auto.stop = tank_auto.tank_stop
 tank_auto.set = function(enabled)
-    if not enabled then tank_stop() return end
+    if not enabled then tank_auto.tank_stop() return end
     if missile_mode.enabled then missile_mode.stop() end
-    tank_reload_before = reload_enabled
+    tank_auto.tank_reload_before = reload_enabled
     set_reload_enabled(true)
     tank_auto.enabled = true
-    tank_button.Text = "Tank auto fire • On"
-    tank_last_scan = 0
-    tank_status.Text = "Searching for a target that the missile can reach"
+    tank_auto.tank_button.Text = "Tank auto fire • On"
+    tank_auto.tank_last_scan = 0
+    tank_auto.tank_status.Text = "Searching for a target that the missile can reach"
 end
-table.insert(ballistic_connections, tank_button.Activated:Connect(function()
+table.insert(ballistic_connections, tank_auto.tank_button.Activated:Connect(function()
     tank_auto.set(not tank_auto.enabled)
 end))
-local tank_last_tick = 0
+tank_auto.tank_last_tick = 0
 table.insert(ballistic_connections, RunService.Heartbeat:Connect(function()
     if not ballistic_alive then return end
     local tick_now = os.clock()
-    if tank_release_at and tick_now >= tank_release_at then tank_release_fire() end
-    for i = #tank_pending_flights, 1, -1 do
-        local record = tank_pending_flights[i]
+    if tank_auto.tank_release_at and tick_now >= tank_auto.tank_release_at then tank_auto.tank_release_fire() end
+    for i = #tank_auto.tank_pending_flights, 1, -1 do
+        local record = tank_auto.tank_pending_flights[i]
         if tick_now >= record.due then
-            table.remove(tank_pending_flights, i)
+            table.remove(tank_auto.tank_pending_flights, i)
             if record.target.Parent then
                 pcall(function()
                     local displacement = record.target:GetPivot().Position - record.pivot
@@ -2621,31 +2621,31 @@ table.insert(ballistic_connections, RunService.Heartbeat:Connect(function()
             end
         end
     end
-    local tick_interval = tank_is_heli(tank_target) and 0.03
-        or (tank_target and 0.05 or 0.1)
-    if not tank_auto.enabled or tick_now - tank_last_tick < tick_interval then return end
-    tank_last_tick = tick_now
+    local tick_interval = tank_auto.tank_is_heli(tank_auto.tank_target) and 0.03
+        or (tank_auto.tank_target and 0.05 or 0.1)
+    if not tank_auto.enabled or tick_now - tank_auto.tank_last_tick < tick_interval then return end
+    tank_auto.tank_last_tick = tick_now
     local ok, err = xpcall(function()
         local now = os.clock()
-        if tank_missile_active then
-            if not tank_alive(tank_target) or not tank_missile_weapon
-                or not tank_missile_weapon.Parent then
+        if tank_auto.tank_missile_active then
+            if not tank_auto.tank_alive(tank_auto.tank_target) or not tank_auto.tank_missile_weapon
+                or not tank_auto.tank_missile_weapon.Parent then
                 missile_mode.autoStop()
-                tank_missile_active, tank_missile_weapon = false, nil
-                tank_target, tank_solution = nil, nil
-                tank_target_lost_since = nil
+                tank_auto.tank_missile_active, tank_auto.tank_missile_weapon = false, nil
+                tank_auto.tank_target, tank_auto.tank_solution = nil, nil
+                tank_auto.tank_target_lost_since = nil
                 return
             end
             local gunner = game:GetService("ReplicatedFirst").NewGuiData.Gunner
-            if gunner.Weapons.Data.CurrentlySelected.Value ~= tank_missile_weapon then
-                if now - tank_last_switch > 1 then
-                    tank_last_switch = now
-                    gunner.Weapons.Data.Switch:Fire(tank_missile_weapon)
+            if gunner.Weapons.Data.CurrentlySelected.Value ~= tank_auto.tank_missile_weapon then
+                if now - tank_auto.tank_last_switch > 1 then
+                    tank_auto.tank_last_switch = now
+                    gunner.Weapons.Data.Switch:Fire(tank_auto.tank_missile_weapon)
                 end
-                tank_status.Text = "Selecting a missile"
+                tank_auto.tank_status.Text = "Selecting a missile"
                 return
             end
-            local missile_state, missile_index = ammo_ui.weaponState(tank_missile_weapon)
+            local missile_state, missile_index = ammo_ui.weaponState(tank_auto.tank_missile_weapon)
             local missile_info = missile_state and missile_index
                 and missile_state.weapons[missile_index]
             local chamber_key = missile_info and missile_info.chamber
@@ -2654,214 +2654,214 @@ table.insert(ballistic_connections, RunService.Heartbeat:Connect(function()
             if chamber_shell and chamber_shell.Behavior ~= "SACLOS"
                 and chamber_shell.Behavior ~= "LGM" and not missile_mode.autoBusy() then
                 missile_mode.autoStop()
-                tank_missile_active, tank_missile_weapon = false, nil
-                tank_target_lost_since = nil
-                tank_status.Text = "Game switched to main gun • Resuming main gun aim"
+                tank_auto.tank_missile_active, tank_auto.tank_missile_weapon = false, nil
+                tank_auto.tank_target_lost_since = nil
+                tank_auto.tank_status.Text = "Game switched to main gun • Resuming main gun aim"
                 return
             end
-            if not missile_mode.autoBusy() and not tank_missile_candidate(tank_target, nil) then
-                tank_target_lost_since = tank_target_lost_since or now
-                if now - tank_target_lost_since > 2 then
+            if not missile_mode.autoBusy() and not tank_auto.tank_missile_candidate(tank_auto.tank_target, nil) then
+                tank_auto.tank_target_lost_since = tank_auto.tank_target_lost_since or now
+                if now - tank_auto.tank_target_lost_since > 2 then
                     missile_mode.autoStop()
-                    tank_missile_active, tank_missile_weapon = false, nil
-                    tank_target_lost_since = nil
-                    tank_status.Text = "Run out of missiles or the launch path is closed • Return to another weapon."
+                    tank_auto.tank_missile_active, tank_auto.tank_missile_weapon = false, nil
+                    tank_auto.tank_target_lost_since = nil
+                    tank_auto.tank_status.Text = "Run out of missiles or the launch path is closed • Return to another weapon."
                     return
                 end
             else
-                tank_target_lost_since = nil
+                tank_auto.tank_target_lost_since = nil
             end
-            local missile_settings = missile_mode.autoStart(tank_target)
+            local missile_settings = missile_mode.autoStart(tank_auto.tank_target)
             if not missile_settings then
-                tank_status.Text = "Waiting to load missiles"
+                tank_auto.tank_status.Text = "Waiting to load missiles"
                 return
             end
             if missile_mode.autoBusy() then
-                tank_status.Text = "Missile guidance •" .. tank_target.Name
+                tank_auto.tank_status.Text = "Missile guidance •" .. tank_auto.tank_target.Name
                 return
             end
-            if tank_target_lost_since then
-                tank_status.Text = "Waiting for the missile launch path to open •" .. tank_target.Name
+            if tank_auto.tank_target_lost_since then
+                tank_auto.tank_status.Text = "Waiting for the missile launch path to open •" .. tank_auto.tank_target.Name
                 return
             end
             if not missile_mode.autoReady() then
                 tank_auto.missileReadySince = nil
                 local aim_error = missile_mode.status().aim_error
-                tank_status.Text = aim_error and string.format("Aiming missile • Miss %.1f°", aim_error)
+                tank_auto.tank_status.Text = aim_error and string.format("Aiming missile • Miss %.1f°", aim_error)
                     or "The missile aiming system is being turned on."
                 return
             end
             if now - (tank_auto.missileLastAttempt or -math.huge) < 1.5
                 or now - (tank_auto.missileLastLaunch or -math.huge) < 1.5 then
-                tank_status.Text = "Waiting for confirmation of missile launch"
+                tank_auto.tank_status.Text = "Waiting for confirmation of missile launch"
                 return
             end
             if missile_mode.autoReady() then
                 tank_auto.missileReadySince = tank_auto.missileReadySince or now
                 if now - tank_auto.missileReadySince < 0.18 then
-                    tank_status.Text = "Wait for the missile's line of sight to stabilize."
+                    tank_auto.tank_status.Text = "Wait for the missile's line of sight to stabilize."
                     return
                 end
-                local state, index = ammo_ui.weaponState(tank_missile_weapon)
+                local state, index = ammo_ui.weaponState(tank_auto.tank_missile_weapon)
                 local info = state and index and state.weapons[index]
                 if info and info.chamber and ammo_state.ready(info, workspace:GetServerTimeNow()) then
                     local shoot = gunner.Mobile.Shoot
-                    tank_held_shoot = shoot
-                    tank_release_at = now + 0.08
+                    tank_auto.tank_held_shoot = shoot
+                    tank_auto.tank_release_at = now + 0.08
                     tank_auto.missileLastAttempt = now
                     tank_auto.missileReadySince = nil
-                    tank_last_shot = now
-                    tank_shots += 1
+                    tank_auto.tank_last_shot = now
+                    tank_auto.tank_shots += 1
                     shoot:Fire("Start")
-                    tank_status.Text = "Shoot a missile •" .. tank_target.Name
+                    tank_auto.tank_status.Text = "Shoot a missile •" .. tank_auto.tank_target.Name
                 end
             end
             return
         end
-        local settings, reason = tank_settings()
+        local settings, reason = tank_auto.tank_settings()
         if not settings then
-            tank_release_fire()
-            if not tank_target then
-                tank_target, tank_missile_weapon = tank_find_missile()
-                if tank_target then
-                    tank_missile_active = true
-                    tank_status.Text = "Main gun not ready • Missile target found."
+            tank_auto.tank_release_fire()
+            if not tank_auto.tank_target then
+                tank_auto.tank_target, tank_auto.tank_missile_weapon = tank_auto.tank_find_missile()
+                if tank_auto.tank_target then
+                    tank_auto.tank_missile_active = true
+                    tank_auto.tank_status.Text = "Main gun not ready • Missile target found."
                     return
                 end
             end
-            if tank_target and tank_alive(tank_target) then
-                local weapon = tank_missile_candidate(tank_target, nil)
+            if tank_auto.tank_target and tank_auto.tank_alive(tank_auto.tank_target) then
+                local weapon = tank_auto.tank_missile_candidate(tank_auto.tank_target, nil)
                 if weapon then
-                    tank_missile_active, tank_missile_weapon = true, weapon
-                    tank_status.Text = "Main gun not ready • Change to missile."
+                    tank_auto.tank_missile_active, tank_auto.tank_missile_weapon = true, weapon
+                    tank_auto.tank_status.Text = "Main gun not ready • Change to missile."
                     return
                 end
             end
-            tank_status.Text = reason
+            tank_auto.tank_status.Text = reason
             return
         end
-        if not tank_alive(tank_target) then
-            tank_release_fire()
-            tank_target, tank_solution, tank_ready_since = nil, nil, nil
-            tank_target_lost_since = nil
-            tank_stalled_since, tank_best_error = nil, math.huge
+        if not tank_auto.tank_alive(tank_auto.tank_target) then
+            tank_auto.tank_release_fire()
+            tank_auto.tank_target, tank_auto.tank_solution, tank_auto.tank_ready_since = nil, nil, nil
+            tank_auto.tank_target_lost_since = nil
+            tank_auto.tank_stalled_since, tank_auto.tank_best_error = nil, math.huge
         end
-        local scan_interval = tank_is_heli(tank_target) and 0.025
-            or (tank_target and 0.05 or (tank_auto.scanPending and 0.1 or 0.25))
-        if now - (tank_last_scan or 0) >= scan_interval then
-            tank_last_scan = now
+        local scan_interval = tank_auto.tank_is_heli(tank_auto.tank_target) and 0.025
+            or (tank_auto.tank_target and 0.05 or (tank_auto.scanPending and 0.1 or 0.25))
+        if now - (tank_auto.tank_last_scan or 0) >= scan_interval then
+            tank_auto.tank_last_scan = now
             if (settings.heliFallback or settings.airProxyShell)
-                and tank_target and not tank_is_heli(tank_target)
-                and now - tank_last_heli_scan >= 0.25 then
-                tank_last_heli_scan = now
-                local heli_target, heli_solution = tank_find(settings)
-                if tank_is_heli(heli_target) then
-                    tank_release_fire()
-                    tank_target, tank_solution = heli_target, heli_solution
-                    tank_target_lost_since = nil
-                    tank_ready_since = nil
+                and tank_auto.tank_target and not tank_auto.tank_is_heli(tank_auto.tank_target)
+                and now - tank_auto.tank_last_heli_scan >= 0.25 then
+                tank_auto.tank_last_heli_scan = now
+                local heli_target, heli_solution = tank_auto.tank_find(settings)
+                if tank_auto.tank_is_heli(heli_target) then
+                    tank_auto.tank_release_fire()
+                    tank_auto.tank_target, tank_auto.tank_solution = heli_target, heli_solution
+                    tank_auto.tank_target_lost_since = nil
+                    tank_auto.tank_ready_since = nil
                 end
             end
-            if tank_target then
-                tank_solution = tank_solve(settings, tank_target)
-                if tank_solution then
-                    tank_target_lost_since = nil
+            if tank_auto.tank_target then
+                tank_auto.tank_solution = tank_auto.tank_solve(settings, tank_auto.tank_target)
+                if tank_auto.tank_solution then
+                    tank_auto.tank_target_lost_since = nil
                 else
-                    tank_target_lost_since = tank_target_lost_since or now
-                    if now - tank_target_lost_since >= 1.5 then
-                        tank_blocked[tank_target] = now + 3
-                        tank_target = nil
-                        tank_target_lost_since = nil
+                    tank_auto.tank_target_lost_since = tank_auto.tank_target_lost_since or now
+                    if now - tank_auto.tank_target_lost_since >= 1.5 then
+                        tank_auto.tank_blocked[tank_auto.tank_target] = now + 3
+                        tank_auto.tank_target = nil
+                        tank_auto.tank_target_lost_since = nil
                     end
                 end
             end
-            if not tank_target then
-                tank_target, tank_solution = tank_find(settings)
-                if not tank_target and not tank_auto.scanPending then
-                    tank_target, tank_solution = tank_find_infantry(settings)
+            if not tank_auto.tank_target then
+                tank_auto.tank_target, tank_auto.tank_solution = tank_auto.tank_find(settings)
+                if not tank_auto.tank_target and not tank_auto.scanPending then
+                    tank_auto.tank_target, tank_auto.tank_solution = tank_auto.tank_find_infantry(settings)
                 end
             end
-            if tank_target and selected_target ~= tank_target then
-                tank_release_fire()
-                select_target(tank_target)
-                tank_ready_since = nil
-                tank_stalled_since, tank_best_error = nil, math.huge
+            if tank_auto.tank_target and selected_target ~= tank_auto.tank_target then
+                tank_auto.tank_release_fire()
+                select_target(tank_auto.tank_target)
+                tank_auto.tank_ready_since = nil
+                tank_auto.tank_stalled_since, tank_auto.tank_best_error = nil, math.huge
             end
         end
-        if not tank_target and settings.shell.Classification == "Machine Gun" then
-            tank_target, tank_missile_weapon = tank_find_missile()
-            if tank_target then
-                tank_release_fire()
-                tank_missile_active = true
-                tank_status.Text = "Main gun ammunition depleted • Switching to missiles"
+        if not tank_auto.tank_target and settings.shell.Classification == "Machine Gun" then
+            tank_auto.tank_target, tank_auto.tank_missile_weapon = tank_auto.tank_find_missile()
+            if tank_auto.tank_target then
+                tank_auto.tank_release_fire()
+                tank_auto.tank_missile_active = true
+                tank_auto.tank_status.Text = "Main gun ammunition depleted • Switching to missiles"
                 return
             end
         end
-        if not tank_target or not tank_solution then
-            tank_release_fire()
-            tank_ready_since = nil
-            tank_status.Text = tank_target and ("Maintain the target • Wait for the missile to fire." .. tank_target.Name)
+        if not tank_auto.tank_target or not tank_auto.tank_solution then
+            tank_auto.tank_release_fire()
+            tank_auto.tank_ready_since = nil
+            tank_auto.tank_status.Text = tank_auto.tank_target and ("Maintain the target • Wait for the missile to fire." .. tank_auto.tank_target.Name)
                 or (settings.shell.Classification == "Machine Gun"
                     and "Machine guns waiting for military targets • Missiles still have no way of opening fire."
                     or "The target the missile passed was not found. • Searching.")
             return
         end
-        local missile_weapon = tank_missile_candidate(tank_target, settings)
+        local missile_weapon = tank_auto.tank_missile_candidate(tank_auto.tank_target, settings)
         if missile_weapon then
-            tank_release_fire()
+            tank_auto.tank_release_fire()
             stop_auto_aim()
-            tank_missile_active, tank_missile_weapon = true, missile_weapon
-            tank_status.Text = "Heavy target armor • Changed to missile."
+            tank_auto.tank_missile_active, tank_auto.tank_missile_weapon = true, missile_weapon
+            tank_auto.tank_status.Text = "Heavy target armor • Changed to missile."
             return
         end
         aim_active = true
-        request_auto_aim(settings, tank_solution)
-        local desired = tank_solution.direction * math.cos(tank_solution.angle)
-            + Vector3.yAxis * math.sin(tank_solution.angle)
+        request_auto_aim(settings, tank_auto.tank_solution)
+        local desired = tank_auto.tank_solution.direction * math.cos(tank_auto.tank_solution.angle)
+            + Vector3.yAxis * math.sin(tank_auto.tank_solution.angle)
         local current_direction = -settings.muzzle.CFrame.LookVector
         local error_angle = math.deg(math.atan2(current_direction:Cross(desired).Magnitude,
             math.clamp(current_direction:Dot(desired), -1, 1)))
-        local distance = (tank_solution.predicted - settings.origin).Magnitude
-        local age = math.max(0, os.clock() - tank_solution.solvedAt)
-        local margin = tank_solution.radius - tank_solution.residual
-            - tank_solution.velocity.Magnitude * age
+        local distance = (tank_auto.tank_solution.predicted - settings.origin).Magnitude
+        local age = math.max(0, os.clock() - tank_auto.tank_solution.solvedAt)
+        local margin = tank_auto.tank_solution.radius - tank_auto.tank_solution.residual
+            - tank_auto.tank_solution.velocity.Magnitude * age
         if age > 0.2 or margin <= 0 then
-            tank_release_fire()
-            tank_ready_since = nil
-            tank_last_scan = 0
-            tank_status.Text = "Target moves quickly • Calculating a new trajectory."
+            tank_auto.tank_release_fire()
+            tank_auto.tank_ready_since = nil
+            tank_auto.tank_last_scan = 0
+            tank_auto.tank_status.Text = "Target moves quickly • Calculating a new trajectory."
             return
         end
         local tolerance = math.min(0.3, math.deg(math.atan(margin / math.max(distance, 1))))
         if error_angle > tolerance then
-            tank_release_fire()
-            tank_ready_since = nil
-            if error_angle + 0.15 < tank_best_error then
-                tank_best_error = error_angle
-                tank_stalled_since = now
+            tank_auto.tank_release_fire()
+            tank_auto.tank_ready_since = nil
+            if error_angle + 0.15 < tank_auto.tank_best_error then
+                tank_auto.tank_best_error = error_angle
+                tank_auto.tank_stalled_since = now
             end
-            tank_stalled_since = tank_stalled_since or now
-            if now - tank_stalled_since > 12 then
-                tank_blocked[tank_target] = now + 20
-                tank_status.Text = "Turret cannot reach this target • Searching for another"
-                tank_target, tank_solution, tank_stalled_since = nil, nil, nil
-                tank_best_error = math.huge
-                tank_last_scan = 0
+            tank_auto.tank_stalled_since = tank_auto.tank_stalled_since or now
+            if now - tank_auto.tank_stalled_since > 12 then
+                tank_auto.tank_blocked[tank_auto.tank_target] = now + 20
+                tank_auto.tank_status.Text = "Turret cannot reach this target • Searching for another"
+                tank_auto.tank_target, tank_auto.tank_solution, tank_auto.tank_stalled_since = nil, nil, nil
+                tank_auto.tank_best_error = math.huge
+                tank_auto.tank_last_scan = 0
                 stop_auto_aim()
                 return
             end
-            tank_status.Text = string.format("Aim %s • Miss %.1f°", tank_target.Name, error_angle)
+            tank_auto.tank_status.Text = string.format("Aim %s • Miss %.1f°", tank_auto.tank_target.Name, error_angle)
             return
         end
-        tank_stalled_since, tank_best_error = nil, math.huge
-        tank_ready_since = tank_ready_since or now
-        if now - tank_ready_since < 0.06 then return end
+        tank_auto.tank_stalled_since, tank_auto.tank_best_error = nil, math.huge
+        tank_auto.tank_ready_since = tank_auto.tank_ready_since or now
+        if now - tank_auto.tank_ready_since < 0.06 then return end
         local state, index = ammo_ui.weaponState(settings.weapon)
         local info = state and index and state.weapons[index]
-        if tank_is_heli(tank_target) and settings.airProxyShell
+        if tank_auto.tank_is_heli(tank_auto.tank_target) and settings.airProxyShell
             and not tank_auto.isAirProximity(settings.shell) then
-            tank_release_fire()
-            tank_status.Text = info and info.chamber
+            tank_auto.tank_release_fire()
+            tank_auto.tank_status.Text = info and info.chamber
                 and "Waiting for PROX ammunition • The original ammunition is still in the chamber."
                 or "Waiting to load PROX ammunition for the helicopter"
             return
@@ -2870,39 +2870,39 @@ table.insert(ballistic_connections, RunService.Heartbeat:Connect(function()
             if not info or not info.chamber or (settings.shell.Classification ~= "Autocannon"
                 and settings.shell.Classification ~= "Machine Gun"
                 and settings.shell.Classification ~= "Rocket") then
-                tank_release_fire()
+                tank_auto.tank_release_fire()
             end
-            tank_status.Text = "Waiting to be packed •" .. tank_target.Name
+            tank_auto.tank_status.Text = "Waiting to be packed •" .. tank_auto.tank_target.Name
             return
         end
         local shell_name = shell_modules.ShellNames[info.chamber]
-        if shell_name and shell_modules[shell_name] ~= settings.shell then tank_release_fire() return end
+        if shell_name and shell_modules[shell_name] ~= settings.shell then tank_auto.tank_release_fire() return end
         local shoot = settings.gunner.Mobile.Shoot
-        if tank_held_shoot and tank_held_shoot ~= shoot then tank_release_fire() end
-        if not tank_held_shoot then
-            tank_last_shot = now
-            tank_shots += 1
-            tank_held_shoot = shoot
+        if tank_auto.tank_held_shoot and tank_auto.tank_held_shoot ~= shoot then tank_auto.tank_release_fire() end
+        if not tank_auto.tank_held_shoot then
+            tank_auto.tank_last_shot = now
+            tank_auto.tank_shots += 1
+            tank_auto.tank_held_shoot = shoot
             tank_auto.fireWeapon = settings.weapon
-            local fired_target = tank_target
-            local fired_solution = tank_solution
+            local fired_target = tank_auto.tank_target
+            local fired_solution = tank_auto.tank_solution
             local fired_pivot = fired_target:GetPivot().Position
-            tank_last_flight = {target=fired_target.Name, distance=distance,
+            tank_auto.tank_last_flight = {target=fired_target.Name, distance=distance,
                 flight=fired_solution.time, aimError=error_angle,
                 lead=fired_solution.velocity.Magnitude * fired_solution.time,
                 result="impact unverified"}
-            local flight_record = tank_last_flight
-            table.insert(tank_pending_flights, {due=now + fired_solution.time,
+            local flight_record = tank_auto.tank_last_flight
+            table.insert(tank_auto.tank_pending_flights, {due=now + fired_solution.time,
                 target=fired_target, pivot=fired_pivot, solution=fired_solution, flight=flight_record})
             shoot:Fire("Start")
             if settings.shell.Classification ~= "Autocannon"
                 and settings.shell.Classification ~= "Machine Gun"
                 and settings.shell.Classification ~= "Rocket" then
-                tank_release_at = now + 0.08
+                tank_auto.tank_release_at = now + 0.08
             end
         end
-        tank_status.Text = settings.infantryAutoFallback
-            and Players:GetPlayerFromCharacter(tank_target)
+        tank_auto.tank_status.Text = settings.infantryAutoFallback
+            and Players:GetPlayerFromCharacter(tank_auto.tank_target)
             and "Continuous gun shooting at soldiers • Check the target and wait for loading."
             or "Shot • Target checked and waiting to be loaded."
     end, function(message)
@@ -2910,32 +2910,32 @@ table.insert(ballistic_connections, RunService.Heartbeat:Connect(function()
         return tostring(message)
     end)
     if not ok then
-        tank_release_fire()
+        tank_auto.tank_release_fire()
         warn("[Goirola tank] " .. tostring(err))
-        tank_status.Text = "There was an error in the firing command. •" .. tostring(err)
+        tank_auto.tank_status.Text = "There was an error in the firing command. •" .. tostring(err)
     end
 end))
 tank_auto.status = function()
-    return {revision="long-range-scan-2", enabled=tank_auto.enabled, target=tank_target and tank_target.Name,
-        missileActive=tank_missile_active, missileWeapon=tank_missile_weapon and tank_missile_weapon.Name,
+    return {revision="long-range-scan-2", enabled=tank_auto.enabled, target=tank_auto.tank_target and tank_auto.tank_target.Name,
+        missileActive=tank_auto.tank_missile_active, missileWeapon=tank_auto.tank_missile_weapon and tank_auto.tank_missile_weapon.Name,
         smokeCooldown=smoke_cooldown, smokeVehicle=smoke_vehicle and smoke_vehicle.Name,
         smokeLastDeploy=smoke_last_deploy,
-        ammo=tank_ammo_choice, shots=tank_shots, roundsObserved=tank_auto.observedRounds,
+        ammo=tank_auto.tank_ammo_choice, shots=tank_auto.tank_shots, roundsObserved=tank_auto.observedRounds,
         scanMs=tank_auto.scanLastMs, scanAttempts=tank_auto.scanAttempts,
-        text=tank_status.Text, lastFlight=tank_last_flight}
+        text=tank_auto.tank_status.Text, lastFlight=tank_auto.tank_last_flight}
 end
 tank_auto.debug = function(model)
-    local settings, reason = tank_settings()
+    local settings, reason = tank_auto.tank_settings()
     if not settings then return nil, reason end
-    return tank_solve(settings, model)
+    return tank_auto.tank_solve(settings, model)
 end
 
 local function cleanup_ballistics()
-    if tank_auto.enabled then tank_stop() end
+    if tank_auto.enabled then tank_auto.tank_stop() end
     stop_extras()
     stop_auto_aim()
     ballistic_alive = false
-    table.clear(tank_pending_flights)
+    table.clear(tank_auto.tank_pending_flights)
     for _, connection in ballistic_connections do connection:Disconnect() end
     if getgenv then getgenv()._EnemyMinimapBallistics = nil end
 end
